@@ -1,0 +1,51 @@
+name: Publish SVG gallery
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/gallery.yml', 'index.html']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+      - name: Prepare audited gallery
+        run: |
+          curl --fail --silent --show-error --location --retry 2 \
+            'https://github.com/Bioinformatics-CodingTime/biorenderpro/releases/download/v2026.11.22-audited/biorenderpro-svg.zip' \
+            -o gallery.zip
+          echo 'dc5a004d58fab5b54bcc3d77a4a66005f1fe68ea8d45be2473b4ef5c985897c0  gallery.zip' | sha256sum -c -
+          unzip -q gallery.zip -d site
+          cp index.html site/biorenderpro/index.html
+          cd site/biorenderpro
+          python3 - <<'PY'
+          import gzip
+          import json
+          from pathlib import Path
+
+          packed = []
+          for svg in sorted(Path('icons').rglob('*.svg')):
+              if svg.stat().st_size > 100_000:
+                  svg.with_suffix('.svg.gz').write_bytes(gzip.compress(svg.read_bytes(), mtime=0))
+                  packed.append(svg.as_posix())
+                  svg.unlink()
+          with Path('catalog.js').open('a', encoding='utf-8') as catalog:
+              catalog.write('\nconst PACKED_SVGS = new Set(' + json.dumps(packed) + ');\n')
+          assert sum(p.stat().st_size for p in Path('.').rglob('*') if p.is_file()) < 1_000_000_000
+          PY
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/biorenderpro
+      - uses: actions/deploy-pages@v4
+        id: deploy

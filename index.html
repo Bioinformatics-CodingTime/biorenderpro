@@ -19,22 +19,70 @@ const origins=r=>[r,...(r.also_available_from||[])];
 options(collection,ICONS.flatMap(r=>origins(r).map(o=>o.collection)));options(category,ICONS.map(r=>r.category));options(kind,ICONS.map(r=>r.kind||'科研与技术'));options(license,ICONS.flatMap(r=>origins(r).map(o=>o.license)));
 const search=ICONS.map(r=>[r.name,r.tags,r.category,r.author,r.collection,...origins(r).map(o=>o.name)].join(' ').toLowerCase());
 function element(tag,text){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el}
+const previewObserver = typeof PACKED_SVGS === 'undefined' ? null : new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    previewObserver.unobserve(entry.target);
+    entry.target.loadPreview();
+  }
+});
+function configureImage(img, download, path) {
+  const url = path.split('/').map(encodeURIComponent).join('/');
+  download.download = path.split('/').pop();
+  if (!previewObserver || !PACKED_SVGS.has(path)) {
+    img.src = url;
+    download.href = img.src;
+    return;
+  }
+  let imageURL;
+  let pending;
+  const load = () => pending ||= (async () => {
+    const response = await fetch(url + '.gz');
+    if (!response.ok) throw new Error('SVG request failed: ' + response.status);
+    const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+    const blob = await new Response(stream).blob();
+    imageURL = URL.createObjectURL(new Blob([blob], {type: 'image/svg+xml'}));
+    if (!img.isConnected) {
+      URL.revokeObjectURL(imageURL);
+      return;
+    }
+    img.src = imageURL;
+    download.href = imageURL;
+  })().catch(error => {
+    img.alt += '（加载失败）';
+    pending = undefined;
+    console.error(error);
+  });
+  img.loadPreview = load;
+  img.releasePreview = () => {
+    previewObserver.unobserve(img);
+    if (imageURL) URL.revokeObjectURL(imageURL);
+  };
+  download.href = '#';
+  download.addEventListener('click', async event => {
+    if (imageURL) return;
+    event.preventDefault();
+    await load();
+    if (imageURL && img.isConnected) download.click();
+  });
+  previewObserver.observe(img);
+}
 function render(){
   const terms=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const rows=ICONS.filter((r,i)=>origins(r).some(o=>(!collection.value||o.collection===collection.value)&&(!license.value||o.license===license.value))&&(!category.value||r.category===category.value)&&(!kind.value||r.kind===kind.value)&&terms.every(t=>search[i].includes(t)));
-  const pages=Math.max(1,Math.ceil(rows.length/size));page=Math.min(page,pages-1);grid.replaceChildren();
+  const pages=Math.max(1,Math.ceil(rows.length/size));page=Math.min(page,pages-1);if (previewObserver) for (const img of grid.querySelectorAll('img')) img.releasePreview?.();grid.replaceChildren();
   status.textContent=`${rows.length.toLocaleString()} 个文件 / 共 ${ICONS.length.toLocaleString()} 个（文件去重后） · 第 ${page+1} / ${pages} 页`;
   for(const r of rows.slice(page*size,(page+1)*size)){
     const shown=origins(r).find(o=>(!collection.value||o.collection===collection.value)&&(!license.value||o.license===license.value));
     const localFile=globalThis.location?.protocol==='file:';
     const card=element('article'),img=element('img'),download=element('a',localFile?'打开 SVG':'保存 SVG'),source=element('a','来源'),details=element('details');
-    img.src=shown.path.split('/').map(encodeURIComponent).join('/');img.alt=shown.name;img.loading='lazy';download.href=img.src;download.download=shown.path.split('/').pop();
+    img.alt=shown.name;img.loading='lazy';configureImage(img,download,shown.path);
     if(localFile){download.target='_blank';download.rel='noopener'}
     if(/^https?:\/\//.test(shown.source)){source.href=shown.source;source.target='_blank';source.rel='noopener noreferrer'}
     details.append(element('summary','署名与授权依据'),element('p',shown.credit));
     const permission=element('a','许可证原文');permission.href=shown.license_url;permission.target='_blank';permission.rel='noopener noreferrer';details.append(permission);
     details.append(element('p',shown.license_verification));
-    for(const path of shown.evidence_files){const evidence=element('a','本地证据 · '+path.split('/').pop());evidence.href=path.split('/').map(encodeURIComponent).join('/');evidence.target='_blank';evidence.rel='noopener';details.append(evidence)}
+    for(const path of shown.evidence_files){const evidence=element('a','核查证据 · '+path.split('/').pop());evidence.href=path.split('/').map(encodeURIComponent).join('/');evidence.target='_blank';evidence.rel='noopener';details.append(evidence)}
     if((r.also_available_from||[]).length)details.append(element('p',`另有 ${r.also_available_from.length} 个相同文件记录，已合并显示。`));
     card.append(img,element('h2',shown.name),element('small',shown.collection+' · '+r.category),element('small',shown.license),download,source,details);
     if(r.generative_ai_used)card.append(element('small','来源标记为 AI 生成；用于科研前请核对结构。'));
