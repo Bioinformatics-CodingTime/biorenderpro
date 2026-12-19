@@ -1,10 +1,14 @@
-# biorenderpro · 有来源与许可依据的科研 SVG 图标库
+# SciSVG Library · 科研 SVG 图标库
+
+由 [Bioinformatics-CodingTime](https://github.com/Bioinformatics-CodingTime) 开发和维护的个人开源项目。我的贡献包括离线检索页面、素材索引与分类，以及逐图整理来源、作者与许可证据。
+
+项目原创软件代码采用 [MIT 许可证](LICENSE)。第三方图标及上游材料沿用各自许可。每张图的署名、来源和许可可在页面的「署名与授权依据」中查看。
 
 **26,407 个通过本轮来源与许可核查的 SVG**。原有 47,200 个去重条目中，20,793 个证据不足的条目已移出检索页和公开下载包，原件归档保留，不作侵权判断。
 
 [下载核查版完整图标库](https://github.com/Bioinformatics-CodingTime/biorenderpro/releases/latest/download/biorenderpro-svg.zip) · [校验文件](https://github.com/Bioinformatics-CodingTime/biorenderpro/releases/latest/download/biorenderpro-svg.zip.sha256)
 
-解压后打开 `index.html`，或在已配置的本机输入 `biorender`。GitHub 的 Source code ZIP 不含 SVG，须下载 Release 附件。
+解压后打开 `index.html`，或在已配置的本机输入 `biorenderpro`。GitHub 的 Source code ZIP 不含 SVG，须下载 Release 附件。
 
 ## 这次核查做了什么
 

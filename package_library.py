@@ -10,7 +10,7 @@ OUTPUT=ROOT.parent/'biorenderpro-svg.zip'
 def main():
     rebuild()
     catalog=json.loads((ROOT/'catalog.json').read_text())
-    files={'index.html','catalog.js','catalog.json','sources.json','README.md','COVERAGE.md','打开图标库.command',
+    files={'index.html','catalog.js','catalog.json','sources.json','README.md','LICENSE','COVERAGE.md','打开图标库.command',
            'audit_library.py','build_library.py','package_library.py','test_gallery.cjs',
            'notices/license-audit/approved-records.json','notices/license-audit/report.json',
            'notices/license-audit/archived-summary.json','diagnostics/browser-check.json',
